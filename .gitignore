@@ -1,0 +1,21 @@
+# Build outputs
+[Bb]in/
+[Oo]bj/
+out/
+
+# IMPORTANT: Do NOT ignore 3D model .obj files in Resources/
+!Resources/*.obj
+!Resources/**/*.obj
+
+# Visual Studio / Rider / VS Code user files
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# OS and logs
+.DS_Store
+Thumbs.db
+*.log
