@@ -12,6 +12,7 @@ internal static class Program
     private static IInputContext _input = null!;
 
     private static ShaderProgram _phongShader = null!;
+    private static Texture _seabedTexture = null!;
     private static GlObject _seabed = null!;
     private static GlObject _demoBlock = null!;
 
@@ -64,6 +65,7 @@ internal static class Program
         _gl.ClearColor(DeepSeaFogColor.X, DeepSeaFogColor.Y, DeepSeaFogColor.Z, 1.0f);
 
         _phongShader = new ShaderProgram(_gl, Path.Combine("Shaders", "phong.vert"), Path.Combine("Shaders", "phong.frag"));
+        _seabedTexture = Texture.CreateSeabedTexture(_gl, size: 256);
         _seabed = GlObject.CreateSeabed(_gl, size: 140f, subdivisions: 48, uvRepeat: 18f);
         _demoBlock = GlObject.CreateBox(_gl, 2.2f, 1.6f, 2.2f);
     }
@@ -98,21 +100,25 @@ internal static class Program
         _phongShader.SetFloat("uFogDensity", 0.015f);
         _phongShader.SetFloat("uAlpha", 1.0f);
 
-        // Render seabed (y = 0)
+        // Render textured seabed (y = 0)
+        _seabedTexture.Bind(TextureUnit.Texture0);
         _phongShader.SetModelAndNormal(Matrix4X4<float>.Identity);
-        _phongShader.SetBool("uUseTexture", false);
-        _phongShader.SetBool("uUseSeabedPattern", true);
-        _phongShader.SetVector3("uObjectColor", new Vector3D<float>(0.11f, 0.22f, 0.27f));
-        _phongShader.SetFloat("uAmbientStrength", 0.35f);
-        _phongShader.SetFloat("uSpecularStrength", 0.12f);
+        _phongShader.SetInt("uTexture", 0);
+        _phongShader.SetBool("uUseTexture", true);
+        _phongShader.SetBool("uUseSeabedPattern", false);
+        _phongShader.SetVector3("uObjectColor", Vector3D<float>.One);
+        _phongShader.SetFloat("uAmbientStrength", 0.42f);
+        _phongShader.SetFloat("uSpecularStrength", 0.14f);
         _phongShader.SetFloat("uShininess", 16f);
         _seabed.Render();
+        _seabedTexture.Unbind();
 
-        // Temporary lit test block to verify angled Phong shading
+        // Temporary lit test block
         Matrix4X4<float> blockModel =
             Matrix4X4.CreateRotationY(_elapsedTime * 0.45f) *
             Matrix4X4.CreateTranslation(0f, 0.8f, 0f);
         _phongShader.SetModelAndNormal(blockModel);
+        _phongShader.SetBool("uUseTexture", false);
         _phongShader.SetBool("uUseSeabedPattern", false);
         _phongShader.SetVector3("uObjectColor", new Vector3D<float>(0.24f, 0.45f, 0.56f));
         _phongShader.SetFloat("uAmbientStrength", 0.25f);
@@ -130,6 +136,7 @@ internal static class Program
     {
         _demoBlock?.Dispose();
         _seabed?.Dispose();
+        _seabedTexture?.Dispose();
         _phongShader?.Dispose();
         _input?.Dispose();
         _gl?.Dispose();
