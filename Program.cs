@@ -15,7 +15,9 @@ internal static class Program
     private static Skybox _skybox = null!;
     private static Texture _seabedTexture = null!;
     private static GlObject _seabed = null!;
-    private static GlObject _demoBlock = null!;
+
+    private static GlObject _submarineMesh = null!;
+    private static Texture _submarineTexture = null!;
 
     private static float _elapsedTime;
 
@@ -69,7 +71,10 @@ internal static class Program
         _skybox = new Skybox(_gl, faceResolution: 256);
         _seabedTexture = Texture.CreateSeabedTexture(_gl, size: 256);
         _seabed = GlObject.CreateSeabed(_gl, size: 140f, subdivisions: 48, uvRepeat: 18f);
-        _demoBlock = GlObject.CreateBox(_gl, 2.2f, 1.6f, 2.2f);
+
+        // Load submarine .obj + texture from Resources/ using ObjResourceReader & StbImageSharp
+        _submarineMesh = ObjResourceReader.Load(_gl, Path.Combine("Resources", "submarine.obj"), targetMaxExtent: 2.0f);
+        _submarineTexture = Texture.LoadFromFile(_gl, Path.Combine("Resources", "submarine.png"));
     }
 
     private static void OnUpdate(double deltaTime)
@@ -83,13 +88,13 @@ internal static class Program
 
         float aspect = _window.FramebufferSize.X / MathF.Max(1f, _window.FramebufferSize.Y);
 
-        // Slow camera orbit so the 360-degree underwater skybox & sunlight shafts are clearly visible
-        float orbitAngle = _elapsedTime * 0.25f;
+        // Orbiting preview camera so the loaded submarine model is visible from all angles
+        float orbitAngle = _elapsedTime * 0.45f;
         Vector3D<float> cameraPos = new(
-            MathF.Sin(orbitAngle) * 16f,
-            6.5f,
-            MathF.Cos(orbitAngle) * 16f);
-        Vector3D<float> cameraTarget = new(0f, 3.2f, 0f);
+            MathF.Sin(orbitAngle) * 5.2f,
+            3.6f,
+            MathF.Cos(orbitAngle) * 5.2f);
+        Vector3D<float> cameraTarget = new(0f, 2.2f, 0f);
 
         Matrix4X4<float> view = Matrix4X4.CreateLookAt(cameraPos, cameraTarget, Vector3D<float>.UnitY);
         Matrix4X4<float> projection = Matrix4X4.CreatePerspectiveFieldOfView(
@@ -121,18 +126,21 @@ internal static class Program
         _seabed.Render();
         _seabedTexture.Unbind();
 
-        // Temporary lit test block (will be replaced by submarine.obj in the next commit)
-        Matrix4X4<float> blockModel =
-            Matrix4X4.CreateRotationY(_elapsedTime * 0.45f) *
-            Matrix4X4.CreateTranslation(0f, 0.8f, 0f);
-        _phongShader.SetModelAndNormal(blockModel);
-        _phongShader.SetBool("uUseTexture", false);
+        // Render loaded .obj submarine gently bobbing above the seabed
+        float bobOffset = 0.16f * MathF.Sin(_elapsedTime * 1.8f);
+        Matrix4X4<float> subModel = Matrix4X4.CreateTranslation(0f, 2.2f + bobOffset, 0f);
+
+        _submarineTexture.Bind(TextureUnit.Texture0);
+        _phongShader.SetModelAndNormal(subModel);
+        _phongShader.SetInt("uTexture", 0);
+        _phongShader.SetBool("uUseTexture", true);
         _phongShader.SetBool("uUseSeabedPattern", false);
-        _phongShader.SetVector3("uObjectColor", new Vector3D<float>(0.24f, 0.45f, 0.56f));
-        _phongShader.SetFloat("uAmbientStrength", 0.25f);
-        _phongShader.SetFloat("uSpecularStrength", 0.45f);
-        _phongShader.SetFloat("uShininess", 32f);
-        _demoBlock.Render();
+        _phongShader.SetVector3("uObjectColor", Vector3D<float>.One);
+        _phongShader.SetFloat("uAmbientStrength", 0.32f);
+        _phongShader.SetFloat("uSpecularStrength", 0.55f);
+        _phongShader.SetFloat("uShininess", 48f);
+        _submarineMesh.Render();
+        _submarineTexture.Unbind();
 
         // Render underwater skybox last with DepthFunc.Lequal
         _skybox.Render(view, projection);
@@ -145,7 +153,8 @@ internal static class Program
 
     private static void OnClosing()
     {
-        _demoBlock?.Dispose();
+        _submarineTexture?.Dispose();
+        _submarineMesh?.Dispose();
         _seabed?.Dispose();
         _seabedTexture?.Dispose();
         _skybox?.Dispose();
